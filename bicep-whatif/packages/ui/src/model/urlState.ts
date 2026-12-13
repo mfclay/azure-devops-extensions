@@ -45,6 +45,7 @@ export function encodeViewState(state: ViewState): string {
   }
   if (state.query.trim().length > 0) parts.push(`q=${encodeURIComponent(state.query.trim())}`);
   if (state.hideNoise) parts.push('hidenoise=1');
+  if (state.hideMatched) parts.push('hidematched=1');
   if (state.layout === 'resources') parts.push('view=all');
   if (state.openStacks.size > 0) parts.push(`open=${list(state.openStacks)}`);
   // `encodeURIComponent` escapes commas, so a comma can only ever be ours.
@@ -100,6 +101,9 @@ export function decodeViewState(hash: string): ViewState {
         break;
       case 'hidenoise':
         state.hideNoise = value === '1';
+        break;
+      case 'hidematched':
+        state.hideMatched = value === '1';
         break;
       // A link from before rows opened in place carries one key here, which
       // decodes as a list of one.

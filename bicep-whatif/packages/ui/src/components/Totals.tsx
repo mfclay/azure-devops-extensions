@@ -5,6 +5,8 @@ export interface TotalsProps {
   counts: Record<Severity, number>;
   /** How many of each rung's rows Azure marked potential. Shown only where non-zero. */
   potentialCounts?: Record<Severity, number> | undefined;
+  /** Matched short-circuit pairs, counted once each, said beside the not-predicted count they sit in. */
+  matchedPairs?: number | undefined;
 }
 
 /**
@@ -39,6 +41,11 @@ export function Totals(props: TotalsProps): React.ReactElement | null {
             </b>{' '}
             {SEVERITY_LABEL[severity]}
             {potential > 0 && <span className="total__sub">, {potential} potential</span>}
+            {severity === 'unevaluated' && (props.matchedPairs ?? 0) > 0 && (
+              <span className="total__sub">
+                , {props.matchedPairs} matched {props.matchedPairs === 1 ? 'pair' : 'pairs'}
+              </span>
+            )}
           </span>
         );
       })}

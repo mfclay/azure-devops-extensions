@@ -29,6 +29,7 @@ function row(over: Partial<GridRow> & Pick<GridRow, 'key' | 'severity'>): GridRo
     changeTypeKnown: true,
     isStagePlaceholder: false,
     potential: false,
+    matchedPair: false,
     haystack: `${over.key} network`.toLowerCase(),
     ...over,
   };
@@ -42,6 +43,34 @@ const ROWS: GridRow[] = [
   row({ key: 'stage', severity: 'unevaluated', isStagePlaceholder: true }),
   row({ key: 'st', severity: 'noChange' }),
 ];
+
+describe('hiding matched pairs', () => {
+  const pairRows = [
+    row({ key: 'det', severity: 'unevaluated', matchedPair: true, potential: true, changeType: 'detach' }),
+    row({ key: 'twin', severity: 'unevaluated', matchedPair: true, changeType: 'unsupported' }),
+    row({ key: 'loose', severity: 'unevaluated', changeType: 'unsupported' }),
+    row({ key: 'loud', severity: 'protectionLoss', potential: true, changeType: 'detach' }),
+  ];
+
+  it('hides only the rows in matched pairs', () => {
+    const shown = applyFilters(pairRows, { ...defaultViewState(), hideMatched: true }).map((r) => r.key);
+    expect(shown.sort()).toEqual(['loose', 'loud']);
+  });
+
+  it('shows them by default', () => {
+    expect(applyFilters(pairRows, defaultViewState())).toHaveLength(4);
+  });
+
+  it('still shows one that a link names', () => {
+    const state = { ...defaultViewState(), hideMatched: true, open: new Set(['det']) };
+    expect(applyFilters(pairRows, state).map((r) => r.key)).toContain('det');
+  });
+
+  it('says in the unknown band how many of its rows are in matched pairs', () => {
+    const unknown = resourceBands(applyFilters(pairRows, defaultViewState())).find((b) => b.kind === 'unknown');
+    expect(unknown?.count).toBe('3 resources not predicted, 2 of them in matched pairs');
+  });
+});
 
 describe('the default view', () => {
   it('shows everything above noChange', () => {

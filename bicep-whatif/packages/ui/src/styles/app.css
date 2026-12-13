@@ -849,6 +849,55 @@ a:hover {
   vertical-align: 1px;
 }
 
+/* Matched: one side of a short-circuit pair. Quieter than potential, which still asks a question. */
+.pill--matched {
+  color: var(--w-text-2);
+}
+
+/*
+ * A stack's matched short-circuit pairs, folded into one line. It opens to a
+ * table of the count on each scope behind the match, then the rows, one step in.
+ */
+.pairs {
+  border-bottom: 1px solid var(--w-row-line);
+  background: var(--w-surface-2);
+}
+.pairs__scopes {
+  margin: 6px 14px 8px 72px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.pairs__scopes th {
+  padding: 2px 18px 2px 0;
+  color: var(--w-text-2);
+  font-weight: 500;
+  text-align: left;
+}
+.pairs__scopes td {
+  padding: 2px 18px 2px 0;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pairs__scopes .mono {
+  font-family: var(--w-mono);
+}
+.pairs__scopes .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pairs__scopes .cell--type {
+  display: inline;
+}
+.row--pairs .cell__why {
+  white-space: normal;
+}
+.row.row--sub {
+  padding-left: 52px;
+  background: var(--w-surface-2);
+}
+
 /*
  * `unevaluated` gets hatching rather than a colour. It is not a severity — it is
  * the absence of an answer — and hatching reads as that without competing with

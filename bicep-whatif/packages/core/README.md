@@ -82,6 +82,16 @@ no row's rank. They matter for the same rule: a module whose id cannot be worked
 out before the deploy is short-circuited, left out of `resourceChanges`, and named
 only there. Anything but an `info` needs a consumer to say so.
 
+A short-circuit also produces pairs: the resource Azure couldn't name comes back
+`unsupported`, and the deployed copy of it as a potential `detach`.
+`normalizeStackWhatIf` pairs them per stack by resource type and scope
+(`src/shortCircuit.ts`), moves each matched potential detach down to
+`unevaluated` with `redeclaredUnderExpression` as its first reason, marks both
+sides with `shortCircuit`, and lists every scope it compared in
+`shortCircuitScopes`. A scope with fewer re-declared resources than detaches
+pairs nothing, a definite detach never pairs, and a potential delete keeps its
+rung. Design decision C5 has the reasoning.
+
 Enum matching is case-insensitive, which is required rather than decorative: one
 real capture disagrees with itself, carrying `denySettings.mode: "none"` and
 `changes.denySettingsChange.before.mode: "None"` in the same file.
@@ -97,6 +107,8 @@ real capture disagrees with itself, carrying `denySettings.mode: "none"` and
 | `flattenPropertyChanges(tree)` | Delta tree → dotted paths, for search |
 | `needsAttention(diagnostic)` / `diagnosticsFor(diagnostics, row)` | Which of Azure's diagnostics to raise, and which name a row |
 | `isManagementLost` / `isDenyWeakened` | The two protection-loss predicates |
+| `pairShortCircuits(rows, ctx)` | Pair potential detaches with short-circuited resources on the same scope; `normalizeStackWhatIf` calls it |
+| `scopeOfExpression` / `scopeOfResourceId` / `parseTemplateExpression` | The scope an id names, read from an ARM id or its unevaluated expression |
 | `parse*` / `denyStrength` | Case-insensitive enum readers |
 | `SEVERITY_RANK` / `SEVERITY_GLYPH` / `SEVERITY_TONE` | Presentation-neutral metadata |
 

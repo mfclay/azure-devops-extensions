@@ -19,7 +19,7 @@ ids (`…0401`–`…0405`) collide with no other fixture's:
 | File | What it shows |
 |---|---|
 | `smoke-81-short-circuit.json` | A stack what-if that short-circuited, before the stack existed: Azure's `ShortCircuitedResourceId` warning (no target), and an `unsupported` row whose id is the unevaluated template expression |
-| `smoke-85-short-circuit-after-create.json` | The same what-if once the stack existed: the deployed group is now also reported as a **`potential` detach**, beside its own unsupported row |
+| `smoke-85-short-circuit-after-create.json` | The same what-if once the stack existed: the deployed group is now also reported as a **`potential` detach**, beside its own unsupported row. The two share a type and a resource group, so `core` pairs them: the real evidence for decision C5 |
 
 There is also one capture that is not an ARM payload at all:
 
@@ -152,6 +152,7 @@ carries a `_synthetic` block at the top saying so; the normalizer ignores it.
 | `synthetic-destructive-and-protection-loss.json` | `delete`, `detach`, `create`, `unsupported`, plus the two axes that carry no change type — a `noChange` resource going `notManaged`, and a `modify` whose deny mode weakens |
 | `synthetic-schema-drift.json` | An unrecognised resource `changeType`, an unrecognised property `changeType`, an unrecognised deny status, a resource with no id, a resource with no change type, and a `delta` that is not an array |
 | `synthetic-short-circuit.json` | A stack what-if that short-circuited, shaped on one run against Azure: the `ShortCircuitedResourceId` warning, an `unsupported` row whose id is the unevaluated expression, and invented `potential` changes. Its `_synthetic` block says which parts came from the run |
+| `synthetic-short-circuit-pairs.json` | Short-circuit pairs in all three id shapes Bicep emits (`extensionResourceId` on a resource, `resourceId` on a group, and a Postgres admin whose server name hides inside `format()`), three matched scopes, one scope with more potential detaches than re-declared resources, and one re-declared resource with nothing to pair. Every name invented |
 | `synthetic-stage-app-frontend.json`, `synthetic-stage-app-backend.json` | Two small, unremarkable stacks for the harness stage that attaches two stacks |
 | `synthetic-stage-monitoring.json` | One small stack for the harness stage not named `WhatIf_` |
 

@@ -137,7 +137,24 @@ describe('a real short-circuited what-if (smoke builds 81 and 85)', () => {
     const detach = r.rows.find((x) => x.changeType === 'detach')!;
     expect(detach.changeCertainty).toBe('potential');
     expect(detach.resourceType).toBe('Microsoft.Network/networkSecurityGroups');
-    expect(detach.severity).toBe('protectionLoss');
-    expect(r.counts).toMatchObject({ protectionLoss: 1, unevaluated: 1, noChange: 2 });
+    expect(r.counts).toMatchObject({ unevaluated: 2, noChange: 2 });
+  });
+
+  it('pairs that detach with the group re-declared under an expression, on the same resource group', () => {
+    // The real evidence for the pairing: `resourceId(<sub>, <group>, <type>, format(…reference(…)))`
+    // names the same group the detach's id sits in.
+    const r = normalizeStackWhatIf(REAL_SHORT_CIRCUIT_AFTER_CREATE());
+    const detach = r.rows.find((x) => x.changeType === 'detach')!;
+    const twin = r.rows.find((x) => x.changeType === 'unsupported')!;
+    expect(r.shortCircuitScopes).toEqual([
+      expect.objectContaining({ resourceType: 'Microsoft.Network/networkSecurityGroups', detached: 1, redeclared: 1, matched: true }),
+    ]);
+    expect(r.shortCircuitScopes[0]?.scope).toMatch(/\/resourceGroups\/rg-bicep-whatif-short-circuit$/);
+    expect(detach.severity).toBe('unevaluated');
+    expect(detach.severityReasons[0]?.code).toBe('redeclaredUnderExpression');
+    expect(detach.severityReasons.map((x) => x.code)).toContain('resourceDetached');
+    expect(detach.shortCircuit?.side).toBe('removed');
+    expect(twin.shortCircuit?.side).toBe('redeclared');
+    expect(twin.severityReasons[0]?.code).toBe('redeclaredUnderExpression');
   });
 });

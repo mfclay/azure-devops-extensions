@@ -19,6 +19,19 @@ describe('encodeViewState', () => {
   });
 });
 
+describe('hiding matched pairs', () => {
+  it('is off by default and left out of a default link', () => {
+    expect(defaultViewState().hideMatched).toBe(false);
+    expect(encodeViewState(defaultViewState())).toBe('');
+  });
+
+  it('is carried in the link when on, so a shared link opens the same way', () => {
+    expect(encodeViewState({ ...defaultViewState(), hideMatched: true })).toBe('hidematched=1');
+    expect(decodeViewState('hidematched=1').hideMatched).toBe(true);
+    expect(decodeViewState('hidematched=yes').hideMatched).toBe(false);
+  });
+});
+
 describe('round trip', () => {
   it('survives every field at once', () => {
     const state = {
@@ -26,6 +39,7 @@ describe('round trip', () => {
       stacks: new Set(['network', 'client-01']),
       query: 'key vault',
       hideNoise: true,
+      hideMatched: true,
       open: new Set(['/subscriptions/x/kv', '/subscriptions/x/pe']),
       openStacks: new Set(['network']),
       layout: 'resources' as const,
@@ -35,6 +49,7 @@ describe('round trip', () => {
     expect([...(back.stacks ?? [])].sort()).toEqual(['client-01', 'network']);
     expect(back.query).toBe('key vault');
     expect(back.hideNoise).toBe(true);
+    expect(back.hideMatched).toBe(true);
     expect([...back.open].sort()).toEqual(['/subscriptions/x/kv', '/subscriptions/x/pe']);
     expect([...back.openStacks]).toEqual(['network']);
     expect(back.layout).toBe('resources');

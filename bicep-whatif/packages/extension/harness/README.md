@@ -74,7 +74,7 @@ In an Azure DevOps organisation you control:
    Pipelines YAML file** → branch `main`, path
    `/bicep-whatif/packages/extension/harness/azure-pipelines.yml`.
 
-5. **Run it.** Eleven stages in about a minute: nine green and two skipped
+5. **Run it.** Twelve stages in about a minute: ten green and two skipped
    (`Deploy_Network` on any branch but `main`, `WhatIf_Skipped` always). Open
    the build's **What-If** tab.
 
@@ -150,7 +150,7 @@ up" — it is done once per organisation and then never thought about again.
 
 ## What you should see
 
-Eleven stacks from ten stages, spanning the cases that matter:
+Twelve stacks from eleven stages, spanning the cases that matter:
 
 | Stage | Shows |
 |---|---|
@@ -159,13 +159,14 @@ Eleven stacks from ten stages, spanning the cases that matter:
 | `WhatIf_Destructive` | `delete` and `detach`, plus a weakened deny mode — the severe rungs no real capture in this repo contains |
 | `WhatIf_SchemaDrift` | Change types and a `delta` the parser has never seen |
 | `WhatIf_ShortCircuit` | Azure **diagnostics**: Azure's short-circuit warning in the headline and on the stack's line, a row whose name is known only during the deploy, with Azure's reason, and two `potential` changes |
+| `WhatIf_ShortCircuitPairs` | **Short-circuit pairs**: potential detaches matched by role assignments re-declared on the same scope, folded into one line that opens to the count per scope, plus a scope with a detach too many, which stays under *Might*. *Hide matched pairs* appears in the toolbar |
 | `WhatIf_Failed` | A sidecar with `status: failed` and **no payload** |
 | `WhatIf_NeverEvaluated` | **Nothing attached at all** |
 | `WhatIf_Application` | **Two stacks**, `app-frontend` and `app-backend`, each with its own sidecar |
 | `Preview_Monitoring` | A what-if stage **not named `WhatIf_`**, found by its attachment and shown in timeline order |
 | `WhatIf_Skipped` | A stage **skipped outright**, so *not evaluated* |
 
-`Deploy_Network` is the eleventh stage and must **not** appear: a `create` stage, skipped
+`Deploy_Network` is the twelfth stage and must **not** appear: a `create` stage, skipped
 off `main`, that attaches nothing and is not named `WhatIf_`. Its `StackWhatIfDev@1`
 step has `condition: false` too, so a run from `main` attaches nothing either.
 

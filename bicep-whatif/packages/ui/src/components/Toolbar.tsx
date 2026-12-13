@@ -12,6 +12,9 @@ export interface ToolbarProps {
   severities: ReadonlySet<Severity>;
   query: string;
   hideNoise: boolean;
+  /** Whether the build has any matched short-circuit pairs. The toggle shows only then. */
+  hasMatchedPairs: boolean;
+  hideMatched: boolean;
   shown: number;
   total: number;
   layout: Layout;
@@ -23,6 +26,7 @@ export interface ToolbarProps {
   onStacks: (keys: string[]) => void;
   onSeverities: (severities: Severity[]) => void;
   onHideNoise: (value: boolean) => void;
+  onHideMatched: (value: boolean) => void;
   onReset: () => void;
 }
 
@@ -79,6 +83,24 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
         />
         Hide unchanged properties
       </label>
+
+      {/*
+        Hides only rows the short-circuit pairing accounted for. Off by
+        default, kept in the link like every other filter, and what it hides
+        is counted in each stack, never dropped.
+      */}
+      {props.hasMatchedPairs && (
+        <label className="toggle" title="A potential detach and a resource re-declared on the same scope, under a name Azure works out during the deploy">
+          <input
+            type="checkbox"
+            checked={props.hideMatched}
+            onChange={(e) => {
+              props.onHideMatched(e.target.checked);
+            }}
+          />
+          Hide matched pairs
+        </label>
+      )}
 
       <span className="toolbar__spacer" />
 

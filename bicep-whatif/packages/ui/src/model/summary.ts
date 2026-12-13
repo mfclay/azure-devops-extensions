@@ -14,7 +14,7 @@
 import { SEVERITIES, SEVERITY_RANK, needsAttention, type Severity } from '@bicep-whatif/core';
 import type { EstateView, StackView } from './estate.js';
 
-export type StackGroupKind = 'will' | 'might' | 'notEvaluated' | 'rest';
+export type StackGroupKind = 'will' | 'might' | 'notEvaluated' | 'matched' | 'rest';
 
 export interface StackGroup {
   kind: StackGroupKind;
@@ -52,6 +52,15 @@ export function isMightStack(stack: StackView): boolean {
   return stack.counts.destructive > 0 || stack.counts.protectionLoss > 0;
 }
 
+/**
+ * Neither will nor might, but only because the pairing accounted for its
+ * potential detaches: each is matched by a resource re-declared on the same
+ * scope. Kept apart from the clean stacks, since a count is not a proof.
+ */
+export function isMatchedStack(stack: StackView): boolean {
+  return stack.evaluated && !isWillStack(stack) && !isMightStack(stack) && stack.matchedPairs > 0;
+}
+
 /** Would this stack delete something, or stop governing or protecting it, for certain or possibly? */
 export function isRiskStack(stack: StackView): boolean {
   return isWillStack(stack) || isMightStack(stack);
@@ -80,9 +89,10 @@ function compareStacks(a: StackView, b: StackView): number {
 }
 
 /**
- * Four groups, in this order: stacks that will delete or stop protecting
+ * Five groups, in this order: stacks that will delete or stop protecting
  * something; stacks that might, because Azure could not tell; stacks nobody
- * evaluated; everything else.
+ * evaluated; stacks whose only potential detaches are matched short-circuit
+ * pairs; everything else.
  *
  * Not-evaluated stacks come above every ordinary modify. A stack that never ran
  * is an unknown, and an unknown can hide a Delete; ranking it with its rung
@@ -91,12 +101,23 @@ function compareStacks(a: StackView, b: StackView): number {
  * keeps the rung a definite one would have; only the stack's group changes.
  * Both move the stack, not the rung, so `core`'s ladder and the task's log
  * summary are unchanged.
+ *
+ * The matched group is titled "incomplete" rather than filed with the clean
+ * stacks, because the pairing is a count: a role swapped on one scope looks
+ * the same as one kept. With `hideMatched` (the toolbar's "Hide matched
+ * pairs") the pairs are out of view, and those stacks go back to where the rest
+ * of their changes put them.
  */
-export function summaryGroups(stacks: readonly StackView[]): StackGroup[] {
+export function summaryGroups(
+  stacks: readonly StackView[],
+  options: { hideMatched?: boolean } = {},
+): StackGroup[] {
+  const matchedHere = (s: StackView): boolean => options.hideMatched !== true && isMatchedStack(s);
   const will = stacks.filter(isWillStack).sort(compareStacks);
   const might = stacks.filter(isMightStack).sort(compareStacks);
   const notEvaluated = stacks.filter((s) => !s.evaluated).sort(compareStacks);
-  const rest = stacks.filter((s) => s.evaluated && !isRiskStack(s)).sort(compareStacks);
+  const matched = stacks.filter(matchedHere).sort(compareStacks);
+  const rest = stacks.filter((s) => s.evaluated && !isRiskStack(s) && !matchedHere(s)).sort(compareStacks);
 
   const groups: StackGroup[] = [];
   if (will.length > 0) {
@@ -121,6 +142,14 @@ export function summaryGroups(stacks: readonly StackView[]): StackGroup[] {
       title: 'Not evaluated — treat as unknown, not as unchanged',
       menuTitle: 'Not evaluated',
       stacks: notEvaluated,
+    });
+  }
+  if (matched.length > 0) {
+    groups.push({
+      kind: 'matched',
+      title: 'Incomplete — every potential detach matched',
+      menuTitle: 'Incomplete — every detach matched',
+      stacks: matched,
     });
   }
   if (rest.length > 0) {
@@ -215,6 +244,8 @@ export function headlineFor(estate: EstateView, buildLabel: string): Headline | 
   const might = stacks.filter(isMightStack);
   const notEvaluated = stacks.filter((s) => !s.evaluated);
   const warned = stacks.filter((s) => stackWarnings(s).length > 0);
+  const matched = stacks.filter(isMatchedStack);
+  const matchedPairs = stacks.reduce((n, s) => n + s.matchedPairs, 0);
 
   const sentences: string[] = [];
   if (will.length > 0) {
@@ -230,29 +261,58 @@ export function headlineFor(estate: EstateView, buildLabel: string): Headline | 
   if (notEvaluated.length > 0) {
     sentences.push(`${plural(notEvaluated.length, "stack wasn't", "stacks weren't")} evaluated.`);
   }
+  // With nothing that will or might, the "Nothing would be deleted" sentence
+  // below says what the pairing set aside. Otherwise it is said here, beside
+  // the warning that caused it.
+  const anyRisk = will.length + might.length > 0;
   if (warned.length > 0) {
+    const warning = `Azure warned that ${warned.length === 1 ? "1 stack's result" : `${String(warned.length)} stacks' results`} may be incomplete`;
+    sentences.push(`${warning}${anyRisk ? matchedClause(matched, warned) : ''}.`);
+  } else if (anyRisk && matched.length > 0) {
     sentences.push(
-      `Azure warned that ${warned.length === 1 ? "1 stack's result" : `${String(warned.length)} stacks' results`} may be incomplete.`,
+      `In ${plural(matched.length, 'stack', 'stacks')}, every potential detach is matched by a resource re-declared on the same scope.`,
     );
   }
   if (will.length === 0 && might.length === 0) {
-    sentences.push(
+    const nothing =
       notEvaluated.length > 0
-        ? 'Nothing in the stacks that were evaluated would be deleted or lose protection.'
-        : 'Nothing would be deleted or lose protection.',
-    );
+        ? 'Nothing in the stacks that were evaluated would be deleted or lose protection'
+        : 'Nothing would be deleted or lose protection';
+    // Never "nothing" while potential detaches stand: say what was set aside, and why.
+    const apart =
+      matchedPairs > 0
+        ? `, apart from ${plural(matchedPairs, 'potential detach that matches a resource', 'potential detaches that each match a resource')} re-declared on the same scope`
+        : '';
+    sentences.push(`${nothing}${apart}.`);
   }
 
   const risky = will.length + might.length;
-  const others = stacks.length - risky - notEvaluated.length;
+  const others = stacks.length - risky - notEvaluated.length - matched.length;
   const resources = estate.rows.filter((r) => !r.isStagePlaceholder).length;
   const parts: string[] = [];
-  if (risky > 0 && others > 0) {
+  if (risky + matched.length > 0 && others > 0) {
     parts.push(`${plural(others, 'other stack has', 'other stacks have')} no deletes or protection loss.`);
   }
   parts.push(`${plural(stacks.length, 'stack', 'stacks')}, ${plural(resources, 'resource', 'resources')}, ${buildLabel}.`);
 
   return { lead: sentences.join(' '), detail: parts.join(' ') };
+}
+
+/**
+ * "; in 14 of them, every potential detach is matched…", said after Azure's
+ * warning when the matched stacks are among the warned ones (they always are
+ * in practice: the short-circuit warning is what causes the pairs).
+ */
+function matchedClause(matched: readonly StackView[], warned: readonly StackView[]): string {
+  if (matched.length === 0) return '';
+  const tail = 'every potential detach is matched by a resource re-declared on the same scope';
+  if (!matched.every((s) => warned.includes(s))) {
+    return `. In ${plural(matched.length, 'stack', 'stacks')}, ${tail}`;
+  }
+  if (matched.length === warned.length) {
+    return matched.length === 1 ? `, though ${tail}` : `; in all of them, ${tail}`;
+  }
+  return `; in ${String(matched.length)} of them, ${tail}`;
 }
 
 function verb(deletes: boolean, protection: boolean): string {

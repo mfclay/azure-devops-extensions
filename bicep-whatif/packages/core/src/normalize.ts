@@ -33,6 +33,7 @@ import type {
   WhatIfDiagnostic,
 } from './model.js';
 import type { RawResourceChange, RawStackWhatIfResult } from './raw.js';
+import { pairShortCircuits, scopeContextOf } from './shortCircuit.js';
 import {
   isDenyWeakened,
   isManagementLost,
@@ -208,6 +209,7 @@ function normalizeResourceChange(raw: RawResourceChange, warnings: ParseWarning[
     apiVersion: asString(raw.apiVersion),
     changeCertainty: asString(raw.changeCertainty),
     unsupportedReason: asString(raw.unsupportedReason),
+    shortCircuit: undefined,
   };
 }
 
@@ -337,6 +339,12 @@ export function normalizeStackWhatIf(payload: RawStackWhatIfResult | unknown): N
     }
   }
 
+  // Pair potential detaches with the short-circuited resources that explain
+  // them before counting, so the counts, and every consumer of them, agree.
+  const stackResourceId = asString(props?.['deploymentStackResourceId']);
+  const paired = pairShortCircuits(rows, scopeContextOf(stackResourceId));
+  rows = paired.rows;
+
   const counts = emptyCounts();
   for (const r of rows) counts[r.severity] += 1;
 
@@ -347,7 +355,6 @@ export function normalizeStackWhatIf(payload: RawStackWhatIfResult | unknown): N
   const denyBefore = isObject(denyChange?.['before']) ? parseDenyStatus(denyChange['before']['mode']) : undefined;
   const denyAfter = isObject(denyChange?.['after']) ? parseDenyStatus(denyChange['after']['mode']) : undefined;
 
-  const stackResourceId = asString(props?.['deploymentStackResourceId']);
   const actionOnUnmanage = isObject(props?.['actionOnUnmanage'])
     ? (Object.fromEntries(
         Object.entries(props['actionOnUnmanage']).filter(([, v]) => typeof v === 'string'),
@@ -373,6 +380,7 @@ export function normalizeStackWhatIf(payload: RawStackWhatIfResult | unknown): N
     total: rows.length,
     highestSeverity: highestOf(counts),
     diagnostics,
+    shortCircuitScopes: paired.scopes,
     warnings,
   };
 }

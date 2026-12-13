@@ -1,0 +1,357 @@
+{
+  "_synthetic": {
+    "warning": "SYNTHETIC — NOT A CAPTURED PAYLOAD. Shaped on the short-circuit pairs a real subscription-scoped stack produced, with every name invented.",
+    "why": "Exercises the pairing of potential detaches with resources re-declared under an expression Azure cannot evaluate before the deploy (core/src/shortCircuit.ts).",
+    "shapes": "All three id expressions seen in practice: extensionResourceId(<resource>, roleAssignments, guid(…reference(…).principalId)) on a key vault and a storage account; resourceId(<sub>, <group>, roleAssignments, guid(…)) on the group; and resourceId(<sub>, <group>, flexibleServers/administrators, filter(split(format(…)))[0], …[1]), where the server name hides inside format().",
+    "expect": "Three matched scopes (the vault, 2 + 2; the group, 1 + 1; the Postgres admin on the group, 1 + 1). One unmatched scope (the storage account: 2 potential detaches, 1 re-declared), whose detaches stay protection loss. One re-declared queue assignment with no detach, which pairs with nothing. One real modify (with an expression-valued env value), one create, one noChange.",
+    "doNotTreatAsEvidence": "Nothing here proves how ARM behaves. The pairing's real evidence is real/smoke-85-short-circuit-after-create.json."
+  },
+  "id": "/subscriptions/00000000-0000-4000-8000-000000000001/providers/Microsoft.Resources/deploymentStacks/app-pairs",
+  "location": "centralus",
+  "name": "app-pairs",
+  "type": "Microsoft.Resources/deploymentStacks/deploymentStackWhatIfResults",
+  "properties": {
+    "actionOnUnmanage": {
+      "managementGroups": "detach",
+      "resourceGroups": "detach",
+      "resources": "detach",
+      "resourcesWithoutDeleteSupport": "fail"
+    },
+    "correlationId": "00000000-0000-4000-8000-000000000507",
+    "denySettings": {
+      "applyToChildScopes": false,
+      "excludedActions": [],
+      "excludedPrincipals": [],
+      "mode": "none"
+    },
+    "deploymentStackResourceId": "/subscriptions/00000000-0000-4000-8000-000000000001/providers/Microsoft.Resources/deploymentStacks/app-pairs",
+    "diagnostics": [
+      {
+        "level": "warning",
+        "code": "ShortCircuitedResourceId",
+        "message": "RESULT NON-DETERMINISTIC! UNMARKED RESOURCES COULD BE DELETED. One or more resource ids short-circuited, leading to the result not being deterministic. If the corresponding existing deployment stack contains resources that do not have a definite change entry, every such resource will be marked as potentially deleted as non-determinism does not allow definite predictions of unmanaged resources.",
+        "additionalInfo": []
+      }
+    ],
+    "provisioningState": "succeeded",
+    "retentionInterval": "3:00:00",
+    "changes": {
+      "denySettingsChange": null,
+      "deploymentScopeChange": null,
+      "resourceChanges": [
+        {
+          "apiVersion": "2022-04-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000501",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": null
+        },
+        {
+          "apiVersion": "2022-04-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000502",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": null
+        },
+        {
+          "id": "[extensionResourceId('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs', 'Microsoft.Authorization/roleAssignments', guid('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs', '00000000-0000-4000-8000-000000000551', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId))]",
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[1]' on line 1 and column 1037 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "id": "[extensionResourceId('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs', 'Microsoft.Authorization/roleAssignments', guid('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.KeyVault/vaults/kv-synthetic-pairs', '00000000-0000-4000-8000-000000000552', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId))]",
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[2]' on line 1 and column 1074 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "apiVersion": "2022-04-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000503",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": null
+        },
+        {
+          "id": "[resourceId('00000000-0000-4000-8000-000000000001', 'synthetic-pairs-rg', 'Microsoft.Authorization/roleAssignments', guid('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg', '00000000-0000-4000-8000-000000000553', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId))]",
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[3]' on line 1 and column 1111 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "apiVersion": "2024-08-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-synthetic-pairs/administrators/00000000-0000-4000-8000-000000000504",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.DBforPostgreSQL/flexibleServers/administrators",
+          "unsupportedReason": null
+        },
+        {
+          "id": "[resourceId('00000000-0000-4000-8000-000000000001', 'synthetic-pairs-rg', 'Microsoft.DBforPostgreSQL/flexibleServers/administrators', filter(split(format('{0}/{1}', 'psql-synthetic-pairs', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId), '/'), lambda('s', not(empty(lambdaVariables('s')))))[0], filter(split(format('{0}/{1}', 'psql-synthetic-pairs', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId), '/'), lambda('s', not(empty(lambdaVariables('s')))))[1])]",
+          "type": "Microsoft.DBforPostgreSQL/flexibleServers/administrators",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[4]' on line 1 and column 1148 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "apiVersion": "2022-04-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.Storage/storageAccounts/stsyntheticpairs/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000505",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": null
+        },
+        {
+          "apiVersion": "2022-04-01",
+          "changeCertainty": "potential",
+          "changeType": "detach",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.Storage/storageAccounts/stsyntheticpairs/providers/Microsoft.Authorization/roleAssignments/00000000-0000-4000-8000-000000000506",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "notManaged"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": null,
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": null
+        },
+        {
+          "id": "[extensionResourceId('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.Storage/storageAccounts/stsyntheticpairs', 'Microsoft.Authorization/roleAssignments', guid('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.Storage/storageAccounts/stsyntheticpairs', '00000000-0000-4000-8000-000000000554', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId))]",
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[5]' on line 1 and column 1185 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "id": "[extensionResourceId('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ServiceBus/namespaces/sb-synthetic-pairs/queues/orders', 'Microsoft.Authorization/roleAssignments', guid('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ServiceBus/namespaces/sb-synthetic-pairs/queues/orders', '00000000-0000-4000-8000-000000000555', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id', '2023-01-31').principalId))]",
+          "type": "Microsoft.Authorization/roleAssignments",
+          "unsupportedReason": "Changes to the resource declared at 'properties.template.resources[6]' on line 1 and column 1222 cannot be analyzed because its resource ID or API version cannot be calculated until the deployment is under way. Please see https://aka.ms/WhatIfUnidentifiableResource for more guidance.",
+          "managementStatusChange": {
+            "before": "notManaged",
+            "after": "unknown"
+          },
+          "changeType": "unsupported",
+          "changeCertainty": "definite"
+        },
+        {
+          "apiVersion": "2024-03-01",
+          "changeCertainty": "definite",
+          "changeType": "modify",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.App/containerApps/ca-synthetic-pairs",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "managed"
+          },
+          "resourceConfigurationChanges": {
+            "before": null,
+            "after": null,
+            "delta": [
+              {
+                "path": "properties.template.containers",
+                "changeType": "array",
+                "before": null,
+                "after": null,
+                "children": [
+                  {
+                    "path": "0",
+                    "changeType": "modify",
+                    "before": null,
+                    "after": null,
+                    "children": [
+                      {
+                        "path": "image",
+                        "changeType": "modify",
+                        "before": "contoso.azurecr.io/pairs:1.4.0",
+                        "after": "contoso.azurecr.io/pairs:1.5.0",
+                        "children": null
+                      },
+                      {
+                        "path": "env",
+                        "changeType": "array",
+                        "before": null,
+                        "after": null,
+                        "children": [
+                          {
+                            "path": "2",
+                            "changeType": "modify",
+                            "before": null,
+                            "after": null,
+                            "children": [
+                              {
+                                "path": "value",
+                                "changeType": "modify",
+                                "before": "https://ca-synthetic-pairs.internal.calmbay-0000.centralus.azurecontainerapps.io/api/health",
+                                "after": "[format('https://{0}.internal.{1}/api/health', 'ca-synthetic-pairs', reference('/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.App/managedEnvironments/cae-synthetic-pairs', '2024-03-01').defaultDomain)]",
+                                "children": null
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": "app",
+          "type": "Microsoft.App/containerApps",
+          "unsupportedReason": null
+        },
+        {
+          "apiVersion": "2023-03-01",
+          "changeCertainty": "definite",
+          "changeType": "create",
+          "denyStatusChange": null,
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.AppConfiguration/configurationStores/appcs-synthetic-pairs/keyValues/Feature:Orders",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": null,
+            "after": "managed"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": "featureOrders",
+          "type": "Microsoft.AppConfiguration/configurationStores/keyValues",
+          "unsupportedReason": null
+        },
+        {
+          "apiVersion": "2023-01-31",
+          "changeCertainty": "definite",
+          "changeType": "noChange",
+          "denyStatusChange": {
+            "before": "none",
+            "after": "none"
+          },
+          "deploymentId": null,
+          "extension": null,
+          "id": "/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/synthetic-pairs-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/synthetic-pairs-id",
+          "identifiers": null,
+          "managementStatusChange": {
+            "before": "managed",
+            "after": "managed"
+          },
+          "resourceConfigurationChanges": null,
+          "resourceGroup": "synthetic-pairs-rg",
+          "symbolicName": "identity",
+          "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+          "unsupportedReason": null
+        }
+      ]
+    }
+  }
+}

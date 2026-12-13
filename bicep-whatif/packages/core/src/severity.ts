@@ -85,6 +85,7 @@ export type SeverityReasonCode =
   | 'resourceModified'
   | 'changeTypeUnsupported'
   | 'changeTypeUnrecognized'
+  | 'redeclaredUnderExpression'
   | 'noChange';
 
 export interface SeverityReason {
@@ -227,6 +228,14 @@ export function severityOf(input: SeverityInput): SeverityVerdict {
 
   return { severity, rank: SEVERITY_RANK[severity], reasons };
 }
+
+/*
+ * One rung is set outside `severityOf`. A potential detach whose resource is
+ * re-declared on the same scope under an expression Azure could not evaluate
+ * is moved down to `unevaluated` by `pairShortCircuits` in `shortCircuit.ts`,
+ * with `redeclaredUnderExpression` as its first reason. It needs the other rows
+ * of the stack to decide, which a function of one row cannot see.
+ */
 
 /** Descending by severity — most dangerous first. Ties are left in payload order. */
 export function compareBySeverityDesc(a: { severityRank: number }, b: { severityRank: number }): number {

@@ -157,16 +157,59 @@ describe('renderSummary with Azure diagnostics', () => {
 });
 
 describe('renderSummary with a potential change', () => {
-  // Smoke build 85: the deployed group as a potential detach.
+  // Smoke build 85: the deployed group as a potential detach, beside the same
+  // group re-declared under an expression. The two pair, so the detach is
+  // counted as unevaluated and marked as both potential and matched.
   const summary = renderSummary(load('real/smoke-85-short-circuit-after-create.json'), CONTEXT);
 
-  it('marks it in the log and the markdown, and ranks it as before', () => {
-    expect(summary.log).toMatch(/^ {2}\/ nsg-\S+ \(Microsoft\.Network\/networkSecurityGroups\) \[potential\]/m);
-    expect(summary.markdown).toMatch(/\| detach \(potential\) \|/);
-    expect(summary.counts.protectionLoss).toBe(1);
+  it('marks it in the log and the markdown, and counts it as unevaluated', () => {
+    expect(summary.log).toMatch(/^ {2}\? nsg-\S+ \(Microsoft\.Network\/networkSecurityGroups\) \[potential, matched\]/m);
+    expect(summary.markdown).toMatch(/\| detach \(potential, matched\) \|/);
+    expect(summary.counts.protectionLoss).toBe(0);
+    expect(summary.log).toContain('1 potential detach is matched');
   });
 
-  it('marks nothing definite', () => {
-    expect(summary.log.match(/\[potential\]/g)).toHaveLength(1);
+  it('marks nothing definite as potential', () => {
+    expect(summary.log.match(/\[potential/g)).toHaveLength(1);
+  });
+});
+
+describe('renderSummary against short-circuit pairs', () => {
+  // Potential detaches matched by resources re-declared on the same scope are
+  // counted as unevaluated, and the summary says why beside the tally.
+  const payload = load('synthetic/synthetic-short-circuit-pairs.json');
+  const summary = renderSummary(payload, { ...CONTEXT, stackId: 'pairs', stackName: 'app-pairs' });
+
+  it('counts only the unmatched detaches as protection loss', () => {
+    expect(summary.counts.protectionLoss).toBe(2);
+    expect(summary.counts.unevaluated).toBe(10);
+  });
+
+  it('says how many detaches were matched, and how many were not, in the log and the markdown', () => {
+    for (const text of [summary.log, summary.markdown]) {
+      expect(text).toContain('4 potential detaches are matched by resources re-declared on the same scope');
+      expect(text).toContain('Matched by count, not proven.');
+      expect(text).toContain('2 potential detaches or deletes are not matched');
+    }
+  });
+
+  it('marks each matched row, and leaves an unmatched detach marked potential only', () => {
+    expect(summary.log.split('\n').filter((l) => l.includes('[potential, matched]'))).toHaveLength(4);
+    expect(summary.log.split('\n').filter((l) => l.includes('[matched]'))).toHaveLength(4);
+    expect(summary.log.split('\n').filter((l) => / \[potential\]/.test(l))).toHaveLength(2);
+    expect(summary.markdown).toContain('detach (potential, matched)');
+  });
+
+  it('lists the real changes above the pairs', () => {
+    const lines = summary.log.split('\n');
+    const modify = lines.findIndex((l) => l.includes('ca-synthetic-pairs'));
+    const firstPair = lines.findIndex((l) => l.includes('matched]'));
+    expect(modify).toBeGreaterThan(-1);
+    expect(modify).toBeLessThan(firstPair);
+  });
+
+  it('says nothing about pairs for a stack without any', () => {
+    const plain = renderSummary(load('real/build-7700017-app-network.json'), CONTEXT);
+    expect(plain.log).not.toContain('re-declared');
   });
 });

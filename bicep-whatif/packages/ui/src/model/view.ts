@@ -15,6 +15,13 @@ export interface ViewState {
   query: string;
   /** Decision C4's client-side noise toggle. Off by default; never hides a whole row. */
   hideNoise: boolean;
+  /**
+   * Hide matched short-circuit pairs (`GridRow.matchedPair`). Off by default.
+   * It hides only rows the pairing accounted for: an unmatched detach, any
+   * definite one and any delete stay, and so does the headline, which is
+   * written from the whole build. What it hides is counted where it was.
+   */
+  hideMatched: boolean;
   /** Row keys open in place. Several may be open at once, to compare them. */
   open: ReadonlySet<string>;
   /** Stack keys open in the stack list. A stack holding an open row is open too. */
@@ -45,6 +52,7 @@ export function defaultViewState(): ViewState {
     stacks: null,
     query: '',
     hideNoise: false,
+    hideMatched: false,
     open: new Set(),
     openStacks: new Set(),
     layout: 'stacks',
@@ -91,6 +99,7 @@ export function applyFilters(rows: readonly GridRow[], state: ViewState): GridRo
       continue;
     }
     if (!row.isStagePlaceholder && !state.severities.has(row.severity)) continue;
+    if (state.hideMatched && row.matchedPair) continue;
     if (state.stacks !== null && !state.stacks.has(row.stackKey)) continue;
     if (q.length > 0 && !row.haystack.includes(q)) continue;
     out.push(row);
@@ -272,7 +281,13 @@ export function resourceBands(rows: readonly GridRow[]): Band[] {
       note = "Azure couldn't tell";
     } else if (kind === 'unknown') {
       const parts: string[] = [];
-      if (resources > 0) parts.push(`${plural(resources, 'resource', 'resources')} not predicted`);
+      const paired = list.filter((r) => r.matchedPair).length;
+      if (resources > 0) {
+        parts.push(
+          `${plural(resources, 'resource', 'resources')} not predicted` +
+            (paired > 0 ? `, ${String(paired)} of them in matched pairs` : ''),
+        );
+      }
       if (stages > 0) parts.push(`${plural(stages, 'stack', 'stacks')} not evaluated`);
       count = parts.join(', ');
       note = 'ranked above new and modified: an unknown can hide a delete';

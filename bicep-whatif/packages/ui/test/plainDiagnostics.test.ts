@@ -19,9 +19,17 @@ function stackFrom(path: string, edit?: (payload: { properties: { diagnostics: R
 }
 
 describe('the closed stack line', () => {
-  it('says a short-circuit cannot rule out deletes when Azure marked rows potential', () => {
-    expect(warningLines(stackFrom('synthetic/synthetic-short-circuit.json'))).toEqual([
+  it('says a short-circuit cannot rule out deletes when a potential detach is left unmatched', () => {
+    expect(warningLines(stackFrom('synthetic/synthetic-short-circuit-pairs.json'))).toEqual([
       "Result may be incomplete — Azure couldn't resolve a resource id, so it can't rule out deletes.",
+      '2 potential detaches have no match on their scope.',
+    ]);
+  });
+
+  it('says every potential detach is matched when the pairing accounted for all of them', () => {
+    expect(warningLines(stackFrom('synthetic/synthetic-short-circuit.json'))).toEqual([
+      "Result may be incomplete — Azure couldn't resolve some resource ids before the deploy. " +
+        'Its one potential detach is matched by a resource re-declared on the same scope.',
     ]);
   });
 
@@ -57,9 +65,16 @@ describe('the closed stack line', () => {
 
 describe('the opened stack', () => {
   it('leads with what a short-circuit means, without claiming how many ids', () => {
-    const callout = incompleteCallout(stackFrom('synthetic/synthetic-short-circuit.json'));
+    const callout = incompleteCallout(stackFrom('synthetic/synthetic-short-circuit-pairs.json'));
     expect(callout?.title).toBe("This result isn't complete.");
     expect(callout?.body).toMatch(/^Azure couldn't resolve one or more resource ids before the deploy\./);
+  });
+
+  it('says what a match means, and what it cannot prove, when every potential detach is matched', () => {
+    const callout = incompleteCallout(stackFrom('synthetic/synthetic-short-circuit.json'));
+    expect(callout?.title).toBe("This result isn't complete, but every potential detach is matched.");
+    expect(callout?.body).toMatch(/^Azure couldn't work out the names of 1 resource before the deploy/);
+    expect(callout?.body).toMatch(/A count can't prove it: a role swapped on one scope would look the same\.$/);
   });
 
   it('has no callout without a warning', () => {

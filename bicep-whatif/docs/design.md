@@ -137,6 +137,10 @@ existing resource it cannot match as a potential `detach` or `delete`, usually t
 it could not name. It can still be real, so it ranks where a definite one would, but the tab, the
 log and the summary mark it as potential and say why Azure could not tell.
 
+One exception, decision `C5`: a potential `detach` whose resource is re-declared on the same scope,
+under an id expression Azure could not evaluate, is **paired** with that resource and moves down to
+`unevaluated`, the rung its twin already holds. It is exactly as unknown as the twin.
+
 The task's log and markdown summary print the same glyphs from the same table, so the tab reads
 continuously with the log. The payload mapping from deployment what-if to stack what-if, and the
 parser's rules, are in [`packages/core/README.md`](../packages/core/README.md).
@@ -250,6 +254,31 @@ unchanged properties*, off by default, which hides only property lines that carr
 (`noEffect`, or before equal to after). It never hides a row, and never a line that changed.
 Hiding a real change is the one failure that destroys trust. The per-stack "no baseline" badge
 from the first design was not built; see [07](#07--where-it-stands).
+
+**C5 · Pair a short-circuit's potential detaches with the resources that explain them.** `new`
+(1.0.2) A role assignment named with `guid(…, reference(<identity>).principalId)` cannot be named
+before the deploy, so Azure reports the declared one as `unsupported` and the deployed one as a
+potential `detach`. On one real estate that was 179 false alarms in 18 stacks, burying 8 real
+changes. `core` pairs them per stack by resource type and scope: the detach's id up to its own
+`/providers/`, against the scope argument of the `extensionResourceId` or `resourceId` call the
+twin's id is built from. The rules are conservative because the match is a count, not an
+identity (a detach carries no properties, so a role swapped on one scope looks the same as one
+kept):
+
+- A scope is matched only with at least as many re-declared resources as potential detaches.
+  With fewer, none of its detaches moves; there is no telling which is real.
+- Only a potential `detach` moves, to `unevaluated`, with `redeclaredUnderExpression` as its first
+  reason. A definite one never pairs, and a matched potential `delete` is labelled but keeps its
+  rung.
+- An id the parser cannot read pairs with nothing, which leaves its detaches as loud as before.
+
+The tab folds each stack's matched pairs into one line that opens to the count on each scope,
+files a stack whose only potential detaches are matched under "Incomplete — every potential
+detach matched" rather than with the clean stacks, and offers *Hide matched pairs*, off by
+default and kept in the link. Unlike C4's toggle it hides rows, but only rows the pairing
+accounted for; each stack counts what it hid, and the headline, written from the whole build,
+still says the result is incomplete. The task's log and summary say how many detaches were
+matched, and mark each matched row.
 
 ### D · The task
 

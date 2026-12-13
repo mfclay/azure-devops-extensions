@@ -72,17 +72,21 @@ describe('the stack line', () => {
         openRows={new Set()}
         hideNoise={false}
         unchangedHidden
+        matchedHidden={false}
         onToggleStack={vi.fn()}
         onToggleRow={vi.fn()}
         onShowUnchanged={vi.fn()}
+        onShowMatched={vi.fn()}
       />,
     );
     const lines = document.querySelectorAll<HTMLElement>('[data-stack-key]');
     const identityLine = [...lines].find((l) => l.dataset.stackKey === 'identity')!;
     const networkLine = [...lines].find((l) => l.dataset.stackKey === 'network')!;
-    // In a plain sentence that keeps Azure's point (deletes can't be ruled out), never its shouting.
+    // In a plain sentence, never Azure's shouting. Its one potential detach is
+    // matched by the resource re-declared on its scope, so the line says that
+    // rather than that deletes can't be ruled out (see plainDiagnostics.test.ts).
     expect(identityLine.textContent).toMatch(
-      /Result may be incomplete — Azure couldn't resolve a resource id, so it can't rule out deletes\. Open for Azure's message\./,
+      /Result may be incomplete — Azure couldn't resolve some resource ids before the deploy\. Its one potential detach is matched by a resource re-declared on the same scope\. Open for Azure's message\./,
     );
     expect(identityLine.textContent).not.toMatch(/NON-DETERMINISTIC/);
     // Info-level messages stay in the stack's detail.
@@ -118,9 +122,11 @@ describe('two stack lines with one name', () => {
         openRows={new Set()}
         hideNoise={false}
         unchangedHidden
+        matchedHidden={false}
         onToggleStack={vi.fn()}
         onToggleRow={vi.fn()}
         onShowUnchanged={vi.fn()}
+        onShowMatched={vi.fn()}
       />,
     );
     const line = document.querySelector<HTMLElement>('[data-stack-key="smoke-81"]')!;
@@ -134,9 +140,9 @@ describe('the stack detail', () => {
   it('says what the warning means first, with Azure\'s own text one click under it', () => {
     render(<StackDetail stack={identity} />);
     const note = screen.getByRole('note');
-    expect(within(note).getByText("This result isn't complete.")).toBeTruthy();
-    // Azure doesn't say how many ids short-circuited, so neither does the callout.
-    expect(note.textContent).toMatch(/one or more resource ids/);
+    // Its one potential detach is matched, so the callout says so, and what a match can't prove.
+    expect(within(note).getByText("This result isn't complete, but every potential detach is matched.")).toBeTruthy();
+    expect(note.textContent).toMatch(/A count can't prove it/);
     expect(within(note).queryByRole('listitem')).toBeNull();
 
     const disclosure = within(note).getByRole('button', { name: /Show Azure's messages \(1 warning, 1 info\)/ });
@@ -195,18 +201,43 @@ describe('a potential change', () => {
       notes: [],
     },
   ]);
-  const detach = real.rows.find((r) => r.changeType === 'detach')!;
+  // The synthetic pairs stack: two potential detaches on a storage account
+  // with only one re-declared resource, so neither is matched.
+  const pairs = buildEstateView([
+    {
+      stageId: 'WhatIf_Pairs',
+      displayName: 'Pairs',
+      stackId: 'pairs',
+      payload: fixture('synthetic/synthetic-short-circuit-pairs.json'),
+      notes: [],
+    },
+  ]);
+  const loud = pairs.rows.find((r) => r.changeType === 'detach' && r.severity === 'protectionLoss')!;
 
-  it('keeps its rank, and says why it is only potential', () => {
-    // Smoke build 85: the deployed group, reported as a potential detach because
-    // the template's copy of it short-circuited.
-    expect(detach.severity).toBe('protectionLoss');
-    expect(detach.potential).toBe(true);
-    expect(detach.certaintyNote).toBe(
-      "Azure couldn't tell whether this happens: this stack's what-if short-circuited.",
+  it('keeps its rank when unmatched, and says why it is only potential and why it is not matched', () => {
+    expect(loud.potential).toBe(true);
+    expect(loud.matchedPair).toBe(false);
+    expect(loud.certaintyNote).toBe(
+      "Azure couldn't tell whether this happens: this stack's what-if short-circuited. " +
+        'No match on stsyntheticpairs: 2 potential detaches but only 1 re-declared, so at least 1 may really leave the stack.',
     );
-    expect(surprisingReason(detach)).toBe(detach.certaintyNote);
-    expect(detach.haystack).toContain('potential');
+    expect(surprisingReason(loud)).toBe(loud.certaintyNote);
+    expect(loud.haystack).toContain('potential');
+  });
+
+  it('says where it was matched when the pairing ranked it down', () => {
+    // Smoke build 85: the deployed group, reported as a potential detach because
+    // the template's copy of it short-circuited, and matched with that copy.
+    const detach = real.rows.find((r) => r.changeType === 'detach')!;
+    expect(detach.severity).toBe('unevaluated');
+    expect(detach.matchedPair).toBe(true);
+    expect(detach.certaintyNote).toBe(
+      'Matched on rg-bicep-whatif-short-circuit: 1 potential detach, 1 re-declared under a name Azure works out during the deploy.',
+    );
+    expect(detach.haystack).toContain('matched');
+    const twin = real.rows.find((r) => r.changeType === 'unsupported')!;
+    expect(twin.matchedPair).toBe(true);
+    expect(surprisingReason(twin)).toMatch(/^Azure couldn't work out this resource's name before the deploy\. A potential detach/);
   });
 
   it('falls back to what potential means when Azure gave no warning', () => {
@@ -223,14 +254,18 @@ describe('a potential change', () => {
     for (const r of definite) expect(r.certaintyNote).toBeUndefined();
   });
 
-  it('is counted under its rung in the totals', () => {
+  it('is counted under its rung in the totals, and a matched pair as a pair', () => {
     const state = defaultViewState();
-    const counts = countsForStrip(real.rows, state, (r) => r.potential);
-    expect(counts.protectionLoss).toBe(1);
-    render(<Totals counts={countsForStrip(real.rows, state)} potentialCounts={counts} />);
+    const potential = countsForStrip(pairs.rows, state, (r) => r.potential && !r.matchedPair);
+    const matched = countsForStrip(pairs.rows, state, (r) => r.matchedPair && r.resource?.shortCircuit?.side === 'removed');
+    expect(potential.protectionLoss).toBe(2);
+    render(
+      <Totals counts={countsForStrip(pairs.rows, state)} potentialCounts={potential} matchedPairs={matched.unevaluated} />,
+    );
     const total = (rung: string): string =>
       document.querySelector(`.total[data-rung="${rung}"]`)?.textContent ?? '';
-    expect(total('protectionLoss')).toBe('1 protection loss, 1 potential');
+    expect(total('protectionLoss')).toBe('2 protection loss, 2 potential');
+    expect(total('unevaluated')).toBe('10 not predicted, 4 matched pairs');
     expect(total('modify')).not.toMatch(/potential/);
   });
 });

@@ -48,6 +48,55 @@ function label(row: ResourceRow): string {
 /** `changeCertainty: potential`: may or may not happen. Ranked as is, and marked. */
 const isPotential = (row: ResourceRow): boolean => row.changeCertainty?.toLowerCase() === 'potential';
 
+/** One side of a matched short-circuit pair (see `core`'s `shortCircuit.ts`). */
+const isMatched = (row: ResourceRow): boolean => row.shortCircuit?.scope.matched === true;
+
+/** `[potential]`, `[potential, matched]`, `[matched]` or nothing. */
+function marks(row: ResourceRow): string[] {
+  const out: string[] = [];
+  if (isPotential(row)) out.push('potential');
+  if (isMatched(row)) out.push('matched');
+  return out;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/**
+ * What the pairing found, in a sentence or two, or nothing when the stack had
+ * no short-circuit pairs. Said beside the tally because it is why the
+ * potential detaches are not counted as protection loss.
+ */
+function pairingLines(normalized: NormalizedStackWhatIf): string[] {
+  const matched = normalized.shortCircuitScopes.filter((s) => s.matched);
+  const unmatched = normalized.shortCircuitScopes.filter((s) => !s.matched);
+  const lines: string[] = [];
+  const detaches = matched.reduce((n, s) => n + s.detached, 0);
+  if (detaches > 0) {
+    lines.push(
+      `${plural(detaches, 'potential detach is', 'potential detaches are')} matched by resources re-declared on the ` +
+        'same scope under names Azure works out only during the deploy, so they are counted as unevaluated, ' +
+        'not protection loss. Matched by count, not proven.',
+    );
+  }
+  const deletes = matched.reduce((n, s) => n + s.deleted, 0);
+  if (deletes > 0) {
+    lines.push(
+      `${plural(deletes, 'potential delete is', 'potential deletes are')} matched the same way, and still counted as destructive.`,
+    );
+  }
+  if (unmatched.length > 0) {
+    const short = unmatched.reduce((n, s) => n + s.detached + s.deleted, 0);
+    lines.push(
+      `${plural(short, 'potential detach or delete is', 'potential detaches or deletes are')} not matched: ` +
+        `${unmatched.length === 1 ? 'its scope holds' : 'their scopes hold'} fewer re-declared resources than ` +
+        'potential detaches, so there is no telling which is real.',
+    );
+  }
+  return lines;
+}
+
 /**
  * The "why" line, printed only when the ranking is not what the change type
  * alone would predict. The tab makes the same choice for the same reason:
@@ -98,6 +147,9 @@ export function renderSummary(payload: unknown, context: SummaryContext): Render
     `* ${noChange} noChange`,
   ];
 
+  const pairing = pairingLines(normalized);
+  logLines.push(...pairing);
+
   const mdLines: string[] = [
     `## ${heading}`,
     '',
@@ -109,6 +161,7 @@ export function renderSummary(payload: unknown, context: SummaryContext): Render
     ...REPORTED.map((s) => `| \`${SEVERITY_GLYPH[s]}\` | ${s} | ${normalized.counts[s]} |`),
     `| \`*\` | noChange | ${noChange} |`,
     '',
+    ...pairing.flatMap((line) => [line, '']),
   ];
 
   // Azure's own word that the result may be incomplete: a short-circuited
@@ -143,10 +196,11 @@ export function renderSummary(payload: unknown, context: SummaryContext): Render
     for (const row of shown) {
       const glyph = SEVERITY_GLYPH[row.severity];
       const why = surprisingReason(row);
-      const potential = isPotential(row) ? ' [potential]' : '';
-      logLines.push(`  ${glyph} ${label(row)}${potential}${why !== undefined ? `  — ${why}` : ''}`);
+      const m = marks(row);
+      const tag = m.length > 0 ? ` [${m.join(', ')}]` : '';
+      logLines.push(`  ${glyph} ${label(row)}${tag}${why !== undefined ? `  — ${why}` : ''}`);
       mdLines.push(
-        `| \`${glyph}\` | \`${row.name}\` | ${row.changeType}${isPotential(row) ? ' (potential)' : ''} | ${why ?? ''} |`.replace(
+        `| \`${glyph}\` | \`${row.name}\` | ${row.changeType}${m.length > 0 ? ` (${m.join(', ')})` : ''} | ${why ?? ''} |`.replace(
           /\|\s*\|/g,
           '| |',
         ),

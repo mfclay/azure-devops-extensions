@@ -70,9 +70,13 @@ describe('diagnostics', () => {
     expect(diagnosticsFor(diagnostics, { resourceId: '' })).toEqual([]);
   });
 
-  it('leave the rows ranked as before', () => {
+  it('leave the rows ranked as before, apart from the short-circuit pair', () => {
+    // The fixture's potential detach and its unsupported row share a type and a
+    // resource group, so they pair, and the detach moves to its twin's rung.
+    // Pairing is tested in shortCircuit.test.ts; the diagnostics move nothing.
     const r = normalizeStackWhatIf(SYNTH_SHORT_CIRCUIT());
-    expect(r.counts).toMatchObject({ protectionLoss: 1, unevaluated: 1, modify: 1, noChange: 1 });
+    expect(r.counts).toMatchObject({ protectionLoss: 0, unevaluated: 2, modify: 1, noChange: 1 });
+    expect(r.shortCircuitScopes).toHaveLength(1);
   });
 });
 

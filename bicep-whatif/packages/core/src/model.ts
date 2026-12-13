@@ -100,6 +100,42 @@ export interface ResourceRow {
   apiVersion: string | undefined;
   changeCertainty: string | undefined;
   unsupportedReason: string | undefined;
+
+  /**
+   * Set when this row is one side of a short-circuit pair: a potential detach
+   * or delete, or the short-circuited resource re-declared on the same scope.
+   * See `shortCircuit.ts`. Undefined for every other row.
+   */
+  shortCircuit: ShortCircuitMatch | undefined;
+}
+
+/**
+ * One (resource type, scope) on which a stack holds both potential detaches or
+ * deletes and short-circuited resources re-declared under an expression.
+ */
+export interface ShortCircuitScope {
+  /** The resource type, as the rows carry it. */
+  resourceType: string;
+  /** The scope, as the first row that named it wrote it: a resource id, or a group or subscription. */
+  scope: string;
+  /** Potential detaches on this scope. */
+  detached: number;
+  /** Potential deletes on this scope. Labelled when matched, never ranked down. */
+  deleted: number;
+  /** Short-circuited resources whose id expression names this scope. */
+  redeclared: number;
+  /**
+   * There are at least as many re-declared resources as potential detaches
+   * and deletes. Only then is any of them treated as a pair; with fewer, there
+   * is no telling which detach is the real one.
+   */
+  matched: boolean;
+}
+
+export interface ShortCircuitMatch {
+  /** `removed`: the potential detach or delete. `redeclared`: the short-circuited resource. */
+  side: 'removed' | 'redeclared';
+  scope: ShortCircuitScope;
 }
 
 export interface DenySettings {
@@ -144,6 +180,12 @@ export interface NormalizedStackWhatIf {
 
   /** Azure's own messages about this what-if, in the order it sent them. */
   diagnostics: WhatIfDiagnostic[];
+
+  /**
+   * Each scope on which potential detaches and short-circuited resources were
+   * compared, matched or not. Empty when nothing short-circuited.
+   */
+  shortCircuitScopes: ShortCircuitScope[];
 
   /** Everything the parser coped with. Empty on a clean payload. */
   warnings: ParseWarning[];

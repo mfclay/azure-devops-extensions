@@ -24,6 +24,17 @@ export {
 } from './normalize.js';
 
 export {
+  pairShortCircuits,
+  parseTemplateExpression,
+  scopeOfExpression,
+  scopeOfResourceId,
+  scopeContextOf,
+  type PairedRows,
+  type ScopeContext,
+  type TemplateExpression,
+} from './shortCircuit.js';
+
+export {
   severityOf,
   compareBySeverityDesc,
   isManagementLost,
@@ -64,6 +75,8 @@ export type {
   ParseWarning,
   PropertyChange,
   ResourceRow,
+  ShortCircuitMatch,
+  ShortCircuitScope,
   StatusTransition,
   WhatIfDiagnostic,
 } from './model.js';

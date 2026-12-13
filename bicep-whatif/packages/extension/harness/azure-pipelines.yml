@@ -147,6 +147,20 @@ stages:
     - script: node bicep-whatif/packages/extension/harness/attach-fixture.mjs --stack identity --layer 3 --payload $(SYNTH)/synthetic-short-circuit.json
       displayName: 'Attach: diagnostics, an unsupported row and a potential change'
 
+# The pairs a short-circuit makes on a stack that already exists: each role
+# assignment Azure couldn't name, beside the deployed copy it calls a potential
+# detach. Most pair up on their scope and fold into one line; one scope has a
+# detach too many, which must stay loud.
+- stage: WhatIf_ShortCircuitPairs
+  displayName: 'Stack 12 — Short-circuit pairs (synthetic)'
+  dependsOn: []
+  jobs:
+  - job: WhatIf
+    pool: ${{ parameters.pool }}
+    steps:
+    - script: node bicep-whatif/packages/extension/harness/attach-fixture.mjs --stack app-pairs --layer 3 --payload $(SYNTH)/synthetic-short-circuit-pairs.json
+      displayName: 'Attach: matched and unmatched short-circuit pairs'
+
 # ── The two ways a stack can produce no result ──────────────────────────────
 # These are the point of the whole design, so they are worth seeing rendered.
 

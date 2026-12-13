@@ -8,6 +8,7 @@ import { buildEstateView } from '../src/model/estate.js';
 import type { StageResult } from '../src/model/stage.js';
 import {
   headlineFor,
+  isMatchedStack,
   isMightStack,
   isWillStack,
   needsALook,
@@ -30,6 +31,15 @@ const SHORT_CIRCUIT: StageResult = {
   displayName: 'Identity',
   stackId: 'identity',
   payload: fixture('synthetic/synthetic-short-circuit.json'),
+  notes: [],
+};
+
+/** Two potential detaches with no match on their scope, so it still might. See core's fixture notes. */
+const PAIRS: StageResult = {
+  stageId: 'WhatIf_Pairs',
+  displayName: 'Pairs',
+  stackId: 'pairs',
+  payload: fixture('synthetic/synthetic-short-circuit-pairs.json'),
   notes: [],
 };
 
@@ -101,20 +111,40 @@ function keys(stages: StageResult[]): string[][] {
 
 describe('the stack groups', () => {
   it('puts will first, then might, then the ones nobody evaluated, then the rest', () => {
-    const groups = summaryGroups(buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, NEVER, DESTRUCTIVE, SHARED]).stacks);
-    expect(groups.map((g) => g.kind)).toEqual(['will', 'might', 'notEvaluated', 'rest']);
+    const groups = summaryGroups(
+      buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, PAIRS, NEVER, DESTRUCTIVE, SHARED]).stacks,
+    );
+    expect(groups.map((g) => g.kind)).toEqual(['will', 'might', 'notEvaluated', 'matched', 'rest']);
     expect(groups.map((g) => g.stacks.map((s) => s.key))).toEqual([
       ['synthetic'],
-      ['identity'],
+      ['pairs'],
       ['failed-compile', 'WhatIf_Never'],
+      ['identity'],
       ['network', 'shared-infra'],
     ]);
   });
 
   it('puts a stack whose only deletes and protection losses are potential in might', () => {
+    const [pairs] = buildEstateView([PAIRS]).stacks;
+    expect(pairs && isMightStack(pairs)).toBe(true);
+    expect(pairs && isWillStack(pairs)).toBe(false);
+    expect(pairs && isMatchedStack(pairs)).toBe(false);
+  });
+
+  it('files a stack whose only potential detaches are matched pairs apart, as incomplete', () => {
     const [identity] = buildEstateView([SHORT_CIRCUIT]).stacks;
-    expect(identity && isMightStack(identity)).toBe(true);
-    expect(identity && isWillStack(identity)).toBe(false);
+    expect(identity && isMatchedStack(identity)).toBe(true);
+    expect(identity && isMightStack(identity)).toBe(false);
+    const [group] = summaryGroups(buildEstateView([SHORT_CIRCUIT]).stacks);
+    expect(group?.title).toBe('Incomplete — every potential detach matched');
+  });
+
+  it('puts matched stacks back with the rest when matched pairs are hidden', () => {
+    const stacks = buildEstateView([NETWORK, SHORT_CIRCUIT, PAIRS]).stacks;
+    expect(summaryGroups(stacks, { hideMatched: true }).map((g) => [g.kind, g.stacks.map((s) => s.key)])).toEqual([
+      ['might', ['pairs']],
+      ['rest', ['network', 'identity']],
+    ]);
   });
 
   it('puts a stack with one definite delete in will, whatever else is potential', () => {
@@ -134,11 +164,12 @@ describe('the stack groups', () => {
   });
 
   it('gives each group a shorter title for the stack filter', () => {
-    const groups = summaryGroups(buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, DESTRUCTIVE]).stacks);
+    const groups = summaryGroups(buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, PAIRS, DESTRUCTIVE]).stacks);
     expect(groups.map((g) => g.menuTitle)).toEqual([
       'Will delete or stop protecting',
       "Might — Azure couldn't tell",
       'Not evaluated',
+      'Incomplete — every detach matched',
       'No deletes or protection loss',
     ]);
   });
@@ -162,7 +193,7 @@ describe('the stack groups', () => {
 
 describe('the headline', () => {
   it('states every kind of bad news, in words', () => {
-    const estate = buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, NEVER, DESTRUCTIVE, SHARED]);
+    const estate = buildEstateView([NETWORK, FAILED, PAIRS, NEVER, DESTRUCTIVE, SHARED]);
     const h = headlineFor(estate, 'build 83');
     expect(h?.lead).toBe(
       "1 stack will delete or stop protecting resources, and 1 more might. 2 stacks weren't evaluated. " +
@@ -175,14 +206,31 @@ describe('the headline', () => {
   });
 
   it('starts from the might clause when nothing is definite', () => {
-    expect(headlineFor(buildEstateView([SHORT_CIRCUIT]), 'b')?.lead).toBe(
+    expect(headlineFor(buildEstateView([PAIRS]), 'b')?.lead).toBe(
       "1 stack might stop protecting resources. Azure warned that 1 stack's result may be incomplete.",
     );
   });
 
-  it('counts will and might separately', () => {
+  it('says what the pairing set aside, rather than plain "nothing", when every detach is matched', () => {
+    expect(headlineFor(buildEstateView([SHORT_CIRCUIT, NETWORK]), 'b')).toEqual({
+      lead:
+        "Azure warned that 1 stack's result may be incomplete. Nothing would be deleted or lose protection, " +
+        'apart from 1 potential detach that matches a resource re-declared on the same scope.',
+      detail: expect.stringMatching(/^1 other stack has no deletes or protection loss\. 2 stacks, /) as unknown,
+    });
+  });
+
+  it('says which warned stacks are matched when another stack still might', () => {
     const second = { ...SHORT_CIRCUIT, stageId: 'WhatIf_Identity2', stackId: 'identity-2' };
-    expect(headlineFor(buildEstateView([DESTRUCTIVE, SHORT_CIRCUIT, second]), 'b')?.lead).toMatch(
+    expect(headlineFor(buildEstateView([PAIRS, SHORT_CIRCUIT, second]), 'b')?.lead).toBe(
+      "1 stack might stop protecting resources. Azure warned that 3 stacks' results may be incomplete; " +
+        'in 2 of them, every potential detach is matched by a resource re-declared on the same scope.',
+    );
+  });
+
+  it('counts will and might separately', () => {
+    const second = { ...PAIRS, stageId: 'WhatIf_Pairs2', stackId: 'pairs-2' };
+    expect(headlineFor(buildEstateView([DESTRUCTIVE, PAIRS, second]), 'b')?.lead).toMatch(
       /^1 stack will delete or stop protecting resources, and 2 more might\./,
     );
   });
@@ -212,8 +260,8 @@ describe('the headline', () => {
 
 describe('the stack filter', () => {
   it('offers the stacks that need a look: will, might and not evaluated', () => {
-    const stacks = buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, NEVER, DESTRUCTIVE, SHARED]).stacks;
-    expect(needsALook(stacks).sort()).toEqual(['WhatIf_Never', 'failed-compile', 'identity', 'synthetic']);
+    const stacks = buildEstateView([NETWORK, FAILED, SHORT_CIRCUIT, PAIRS, NEVER, DESTRUCTIVE, SHARED]).stacks;
+    expect(needsALook(stacks).sort()).toEqual(['WhatIf_Never', 'failed-compile', 'pairs', 'synthetic']);
   });
 
   it('finds a stack by its stage as well as its name', () => {

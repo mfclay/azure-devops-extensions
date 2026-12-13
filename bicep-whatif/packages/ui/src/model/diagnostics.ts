@@ -27,6 +27,19 @@ function hasPotential(stack: StackView): boolean {
 }
 
 /**
+ * Whether every potential removal in the stack was accounted for by the
+ * short-circuit pairing: there were some, and none is left on a rung that
+ * deletes or loses protection.
+ */
+function allMatched(stack: StackView): boolean {
+  return (
+    stack.matchedPairs > 0 &&
+    stack.unmatchedDetaches === 0 &&
+    stack.potentialCounts.destructive + stack.potentialCounts.protectionLoss === 0
+  );
+}
+
+/**
  * The first sentence of a message, in sentence case when Azure shouted it.
  * Mixed case is left alone: it may hold names whose case matters.
  */
@@ -57,11 +70,27 @@ export function warningLines(stack: StackView): string[] {
     if (seen.has(key)) continue;
     seen.add(key);
     if (isShortCircuit(d)) {
-      out.push(
-        hasPotential(stack)
-          ? "Result may be incomplete — Azure couldn't resolve a resource id, so it can't rule out deletes."
-          : "Result may be incomplete — Azure couldn't resolve a resource id before the deploy.",
-      );
+      if (allMatched(stack)) {
+        const each =
+          stack.matchedPairs === 1
+            ? 'Its one potential detach is'
+            : `Each of its ${String(stack.matchedPairs)} potential detaches is`;
+        out.push(
+          "Result may be incomplete — Azure couldn't resolve some resource ids before the deploy. " +
+            `${each} matched by a resource re-declared on the same scope.`,
+        );
+      } else {
+        out.push(
+          hasPotential(stack)
+            ? "Result may be incomplete — Azure couldn't resolve a resource id, so it can't rule out deletes."
+            : "Result may be incomplete — Azure couldn't resolve a resource id before the deploy.",
+        );
+      }
+      if (stack.unmatchedDetaches > 0) {
+        out.push(
+          `${plural(stack.unmatchedDetaches, 'potential detach has', 'potential detaches have')} no match on ${stack.unmatchedDetaches === 1 ? 'its' : 'their'} scope.`,
+        );
+      }
     } else {
       out.push(firstSentence(d.message));
     }
@@ -84,6 +113,16 @@ export interface Callout {
 export function incompleteCallout(stack: StackView): Callout | undefined {
   const warnings = stackWarnings(stack);
   if (warnings.length === 0) return undefined;
+  if (warnings.some(isShortCircuit) && allMatched(stack)) {
+    return {
+      title: "This result isn't complete, but every potential detach is matched.",
+      body:
+        `Azure couldn't work out the names of ${plural(stack.matchedPairs, 'resource', 'resources')} before the deploy, ` +
+        'so it lists each deployed one as a potential detach and each declared one as not predicted. On every scope ' +
+        'at least as many are re-declared as could be detached, so they are most likely the same resources, kept. ' +
+        "A count can't prove it: a role swapped on one scope would look the same.",
+    };
+  }
   if (warnings.some(isShortCircuit)) {
     return {
       title: "This result isn't complete.",

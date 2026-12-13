@@ -98,6 +98,11 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; result: LoadResult; estate: EstateView };
 
+/** The detach side of a matched pair: one per pair, so pairs are counted, not rows. */
+function isPairedDetachRow(row: GridRow): boolean {
+  return row.matchedPair && row.resource?.shortCircuit?.side === 'removed';
+}
+
 /** Resource rows by stack, in the order given. Stage placeholders are the stack line's job. */
 function byStack(rows: readonly GridRow[]): Map<string, GridRow[]> {
   const out = new Map<string, GridRow[]>();
@@ -180,10 +185,17 @@ export function App(props: AppProps): React.ReactElement {
   const allRows = useMemo(() => estate?.rows ?? [], [estate]);
   const rows = useMemo(() => applyFilters(allRows, state), [allRows, state]);
   const stripCounts = useMemo(() => countsForStrip(allRows, state), [allRows, state]);
+  // A paired detach is potential too, but the pairing has said why; it is
+  // counted as a matched pair instead, once per pair.
   const potentialCounts = useMemo(
-    () => countsForStrip(allRows, state, (row) => row.potential),
+    () => countsForStrip(allRows, state, (row) => row.potential && !row.matchedPair),
     [allRows, state],
   );
+  const matchedPairs = useMemo(
+    () => countsForStrip(allRows, state, (row) => isPairedDetachRow(row)).unevaluated,
+    [allRows, state],
+  );
+  const hasMatchedPairs = useMemo(() => allRows.some((r) => r.matchedPair), [allRows]);
   const allStackKeys = useMemo(() => estate?.stacks.map((s) => s.key) ?? [], [estate]);
   const stacksByKey = useMemo(() => new Map(estate?.stacks.map((s) => [s.key, s]) ?? []), [estate]);
   const buildResultsUrl = load.status === 'ready' ? load.result.buildResultsUrl : undefined;
@@ -205,7 +217,10 @@ export function App(props: AppProps): React.ReactElement {
     const keys = new Set(rows.map((r) => r.stackKey));
     return estate?.stacks.filter((s) => keys.has(s.key)) ?? [];
   }, [estate, rows]);
-  const groups = useMemo(() => summaryGroups(visibleStacks), [visibleStacks]);
+  const groups = useMemo(
+    () => summaryGroups(visibleStacks, { hideMatched: state.hideMatched }),
+    [visibleStacks, state.hideMatched],
+  );
 
   // Searching opens every stack with a match, or a hit would sit behind a
   // closed line. Otherwise a stack is open if it was opened, or holds an open
@@ -257,6 +272,12 @@ export function App(props: AppProps): React.ReactElement {
   const onHideNoise = useCallback((hideNoise: boolean) => {
     setState((s) => ({ ...s, hideNoise }));
   }, []);
+  const onHideMatched = useCallback((hideMatched: boolean) => {
+    setState((s) => ({ ...s, hideMatched }));
+  }, []);
+  const onShowMatched = useCallback(() => {
+    setState((s) => ({ ...s, hideMatched: false }));
+  }, []);
   const onLayout = useCallback((layout: Layout) => {
     setState((s) => ({ ...s, layout }));
   }, []);
@@ -305,10 +326,7 @@ export function App(props: AppProps): React.ReactElement {
       {headline && (
         <header className="summary">
           <Headline headline={headline} />
-          <Totals
-            counts={stripCounts}
-            potentialCounts={potentialCounts}
-          />
+          <Totals counts={stripCounts} potentialCounts={potentialCounts} matchedPairs={matchedPairs} />
         </header>
       )}
 
@@ -318,6 +336,8 @@ export function App(props: AppProps): React.ReactElement {
           selectedStacks={state.stacks}
           query={state.query}
           hideNoise={state.hideNoise}
+          hasMatchedPairs={hasMatchedPairs}
+          hideMatched={state.hideMatched}
           shown={rows.length}
           total={allRows.length}
           layout={state.layout}
@@ -330,6 +350,7 @@ export function App(props: AppProps): React.ReactElement {
           severities={state.severities}
           onSeverities={onSeverities}
           onHideNoise={onHideNoise}
+          onHideMatched={onHideMatched}
           onReset={onReset}
         />
       )}
@@ -355,9 +376,11 @@ export function App(props: AppProps): React.ReactElement {
                 hideNoise={state.hideNoise}
                 query={state.query}
                 unchangedHidden={!state.severities.has('noChange')}
+                matchedHidden={state.hideMatched}
                 onToggleStack={onToggleStack}
                 onToggleRow={onToggleRow}
                 onShowUnchanged={onShowUnchanged}
+                onShowMatched={onShowMatched}
               />
             ) : (
               <div className="flat">

@@ -29,7 +29,9 @@ Azure's own warnings stay with the stack they are about. When a resource's name
 cannot be worked out before the deploy, Azure short-circuits it, says the result
 is non-deterministic, and marks the changes it is unsure of as *potential*. A
 stack whose only deletes are potential is listed as one that *might* delete,
-apart from the stacks that will.
+apart from the stacks that will. When the template re-declares a resource on
+the same scope, its potential detach is matched to it and folded away with it,
+and *Hide matched pairs* takes them out of view.
 
 ![See why Azure says it only might change](images/screenshot-3-might-change.png)
 

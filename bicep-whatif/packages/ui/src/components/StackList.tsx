@@ -2,7 +2,7 @@ import { SEVERITIES, SEVERITY_RANK, SEVERITY_TONE, type Severity } from '@bicep-
 import { useMemo } from 'react';
 import { warningLines } from '../model/diagnostics.js';
 import type { GridRow, StackView } from '../model/estate.js';
-import { stackTwins, type StackGroup } from '../model/summary.js';
+import { isMatchedStack, stackTwins, type StackGroup } from '../model/summary.js';
 import { Chevron, Glyph, SEVERITY_LABEL, WarningIcon } from './Glyph.js';
 import { ResourceRows } from './ResourceRows.js';
 import { StackDetail } from './StackDetail.js';
@@ -24,9 +24,12 @@ export interface StackListProps {
   query?: string | undefined;
   /** Whether unchanged rows are filtered out, so a stack can offer to show them. */
   unchangedHidden: boolean;
+  /** Whether matched short-circuit pairs are hidden ("Hide matched pairs"). */
+  matchedHidden: boolean;
   onToggleStack: (key: string) => void;
   onToggleRow: (key: string) => void;
   onShowUnchanged: () => void;
+  onShowMatched: () => void;
 }
 
 /**
@@ -34,11 +37,21 @@ export interface StackListProps {
  * it. Azure's warnings are said in a plain sentence each; its own text, which
  * shouts, is one click away in the opened stack, and a closed line says so.
  */
-function notesFor(stack: StackView, open: boolean): { text: string; tone: 'warning' | 'muted' }[] {
+function notesFor(stack: StackView, open: boolean, matchedHidden: boolean): { text: string; tone: 'warning' | 'muted' }[] {
   const out: { text: string; tone: 'warning' | 'muted' }[] = [];
   if (stack.notEvaluatedDetail !== undefined) out.push({ text: stack.notEvaluatedDetail, tone: 'muted' });
-  for (const line of warningLines(stack)) {
-    out.push({ text: open ? line : `${line} Open for Azure's message.`, tone: 'warning' });
+  const lines = warningLines(stack);
+  if (matchedHidden && isMatchedStack(stack) && lines.length === 1) {
+    // Its one warning is the short-circuit, and every pair it caused is out of
+    // view by choice. Said quietly, never dropped.
+    out.push({
+      text: `Short-circuited: ${String(stack.matchedPairs)} matched ${stack.matchedPairs === 1 ? 'pair' : 'pairs'} hidden.`,
+      tone: 'muted',
+    });
+  } else {
+    for (const line of lines) {
+      out.push({ text: open ? line : `${line} Open for Azure's message.`, tone: 'warning' });
+    }
   }
   if (stack.stack?.denySettingsWeakened === true) {
     out.push({ text: 'Deny settings weaken in this run.', tone: 'warning' });
@@ -58,8 +71,12 @@ function Counts({ stack, rows }: { stack: StackView; rows: readonly GridRow[] })
     <>
       {COLUMNS.map((rung) => {
         const n = stack.counts[rung];
-        const potential = rows.filter((r) => r.severity === rung && r.potential).length;
-        const label = `${String(n)} ${SEVERITY_LABEL[rung]}${potential > 0 ? `, ${String(potential)} potential` : ''}`;
+        const potential = rows.filter((r) => r.severity === rung && r.potential && !r.matchedPair).length;
+        const paired = rows.filter((r) => r.severity === rung && r.matchedPair).length;
+        const label =
+          `${String(n)} ${SEVERITY_LABEL[rung]}` +
+          (potential > 0 ? `, ${String(potential)} potential` : '') +
+          (paired > 0 ? `, ${String(paired)} in matched pairs` : '');
         return (
           <span
             key={rung}
@@ -87,9 +104,11 @@ function StackLine(props: StackListProps & { stack: StackView; twin: string | un
   const shown = new Set(rows.map((r) => r.key));
   const hidden = all.filter((r) => !shown.has(r.key));
   const hiddenUnchanged = props.unchangedHidden ? hidden.filter((r) => r.severity === 'noChange').length : 0;
-  const hiddenOther = hidden.length - hiddenUnchanged;
-  const notes = notesFor(stack, open);
-  const potential = all.some((r) => r.potential && r.severity === stack.highestSeverity);
+  const hiddenPairRows = props.matchedHidden ? hidden.filter((r) => r.matchedPair) : [];
+  const hiddenPairs = hiddenPairRows.filter((r) => r.resource?.shortCircuit?.side === 'removed').length;
+  const hiddenOther = hidden.length - hiddenUnchanged - hiddenPairRows.length;
+  const notes = notesFor(stack, open, props.matchedHidden);
+  const potential = all.some((r) => r.potential && !r.matchedPair && r.severity === stack.highestSeverity);
   const toggle = (): void => {
     props.onToggleStack(stack.key);
   };
@@ -158,8 +177,16 @@ function StackLine(props: StackListProps & { stack: StackView; twin: string | un
               onToggle={props.onToggleRow}
             />
           )}
-          {(hiddenUnchanged > 0 || hiddenOther > 0) && (
+          {(hiddenUnchanged > 0 || hiddenPairs > 0 || hiddenOther > 0) && (
             <p className="stack__hidden">
+              {hiddenPairs > 0 && (
+                <>
+                  {hiddenPairs} matched {hiddenPairs === 1 ? 'pair' : 'pairs'} hidden.{' '}
+                  <button type="button" className="linkbtn" onClick={props.onShowMatched}>
+                    Show matched pairs
+                  </button>{' '}
+                </>
+              )}
               {hiddenUnchanged > 0 && (
                 <>
                   {hiddenUnchanged} unchanged {hiddenUnchanged === 1 ? 'resource' : 'resources'} not shown.{' '}

@@ -28,6 +28,7 @@ import {
   type ParseWarning,
   type ResourceRow,
   type Severity,
+  type ShortCircuitScope,
 } from '@bicep-whatif/core';
 import { SEVERITIES } from '@bicep-whatif/core';
 import type { StageResult } from './stage.js';
@@ -69,6 +70,14 @@ export interface GridRow {
   potential: boolean;
   /** Why the row is only potential, in a line. Set exactly when `potential` is. */
   certaintyNote?: string | undefined;
+  /**
+   * One side of a matched short-circuit pair, ranked `unevaluated`: a potential
+   * detach whose resource is re-declared on the same scope, or the re-declared
+   * resource itself. These are the rows the stack folds into one line and the
+   * "Hide matched pairs" toggle hides. A matched potential *delete* keeps its
+   * rung, so it and its scope's twins are never folded or hidden.
+   */
+  matchedPair: boolean;
   /** The normalized resource. Undefined on a placeholder row. */
   resource?: ResourceRow | undefined;
   /** Lowercased haystack, precomputed once so filtering stays cheap while typing. */
@@ -87,6 +96,12 @@ export interface StackView {
   counts: Record<Severity, number>;
   /** How many of each rung's rows Azure marked potential. All zero on a stage that never ran. */
   potentialCounts: Record<Severity, number>;
+  /** Scopes where potential detaches met short-circuited resources, matched or not. */
+  shortCircuitScopes: ShortCircuitScope[];
+  /** Potential detaches ranked down because their resource is re-declared on the same scope. */
+  matchedPairs: number;
+  /** Potential detaches on a scope with fewer re-declared resources than detaches. */
+  unmatchedDetaches: number;
   highestSeverity?: Severity | undefined;
   warnings: ParseWarning[];
   /** Set only when `evaluated` is false. */
@@ -152,12 +167,69 @@ function isPotential(row: ResourceRow): boolean {
   return row.changeCertainty?.toLowerCase() === 'potential';
 }
 
+/** Folded and hideable: see `GridRow.matchedPair`. */
+export function isMatchedPair(row: ResourceRow): boolean {
+  const scope = row.shortCircuit?.scope;
+  return scope?.matched === true && scope.deleted === 0 && row.severity === 'unevaluated';
+}
+
+/** A potential detach that the pairing ranked down. One per matched pair. */
+export function isPairedDetach(row: ResourceRow): boolean {
+  return isMatchedPair(row) && row.shortCircuit?.side === 'removed';
+}
+
+/**
+ * A scope, as a reader recognises it: the resource or group it names, or "the
+ * subscription".
+ */
+export function scopeLabel(scope: string): string {
+  const segments = scope.split('/').filter(Boolean);
+  const last = segments[segments.length - 1];
+  if (last === undefined) return 'the tenant';
+  if (segments.length === 2 && segments[0]?.toLowerCase() === 'subscriptions') return 'the subscription';
+  return last;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${String(n)} ${n === 1 ? one : many}`;
+}
+
+/**
+ * What a potential row says about its short-circuit pair, appended to its
+ * certainty note, or undefined when it has none.
+ */
+function pairNoteFor(row: ResourceRow): string | undefined {
+  const sc = row.shortCircuit;
+  if (sc === undefined || sc.side !== 'removed') return undefined;
+  const { scope } = sc;
+  const removed = scope.detached + scope.deleted;
+  const where = scopeLabel(scope.scope);
+  const what =
+    scope.deleted === 0
+      ? plural(removed, 'potential detach', 'potential detaches')
+      : plural(removed, 'potential detach or delete', 'potential detaches and deletes');
+  if (scope.matched) {
+    return `Matched on ${where}: ${what}, ${String(scope.redeclared)} re-declared under a name Azure works out during the deploy.`;
+  }
+  return (
+    `No match on ${where}: ${what} but only ` +
+    `${String(scope.redeclared)} re-declared, so at least ${String(removed - scope.redeclared)} may really leave the stack.`
+  );
+}
+
 /**
  * The line a potential row shows. A short-circuit is the usual cause, and Azure
  * says so in a warning on the stack; without one, all that is known is Azure's
  * own definition of the word.
  */
-function certaintyNoteFor(stack: NormalizedStackWhatIf): string {
+function certaintyNoteFor(stack: NormalizedStackWhatIf, row: ResourceRow): string {
+  const pair = pairNoteFor(row);
+  if (pair !== undefined && row.shortCircuit?.scope.matched === true) return pair;
+  const base = certaintyBase(stack);
+  return pair === undefined ? base : `${base} ${pair}`;
+}
+
+function certaintyBase(stack: NormalizedStackWhatIf): string {
   const warnings = stack.diagnostics.filter(needsAttention);
   if (warnings.some((d) => /shortcircuit/i.test(d.code ?? ''))) {
     return "Azure couldn't tell whether this happens: this stack's what-if short-circuited.";
@@ -170,6 +242,7 @@ function haystackFor(stackLabel: string, row: ResourceRow): string {
   const parts = [stackLabel, row.name, row.resourceType, row.resourceId, String(row.changeType)];
   if (isPotential(row)) parts.push('potential');
   if (row.severity === 'unevaluated') parts.push('not predicted');
+  if (row.shortCircuit?.scope.matched === true) parts.push('matched');
   for (const p of flattenPropertyChanges(row.propertyChanges)) {
     // `core` joins with dots; the table draws indexes in brackets. Either finds it.
     parts.push(p.path, p.path.replace(/\.(\d+)(?=\.|$)/g, '[$1]'));
@@ -237,6 +310,7 @@ function placeholderRow(stage: StageResult, stackKey: string, label: string): Gr
     changeTypeKnown: false,
     isStagePlaceholder: true,
     potential: false,
+    matchedPair: false,
     haystack: [label, stage.stageId, stage.displayName, 'not evaluated'].join(' ').toLowerCase(),
   };
 }
@@ -264,6 +338,9 @@ export function buildEstateView(stages: readonly StageResult[]): EstateView {
         evaluated: false,
         counts: stackCounts,
         potentialCounts: emptyCounts(),
+        shortCircuitScopes: [],
+        matchedPairs: 0,
+        unmatchedDetaches: 0,
         highestSeverity: 'unevaluated',
         warnings: [],
         notEvaluatedDetail: row.reasons[0]?.detail,
@@ -301,7 +378,8 @@ export function buildEstateView(stages: readonly StageResult[]): EstateView {
         changeTypeKnown: r.changeTypeKnown,
         isStagePlaceholder: false,
         potential: isPotential(r),
-        ...(isPotential(r) ? { certaintyNote: certaintyNoteFor(normalized) } : {}),
+        ...(isPotential(r) ? { certaintyNote: certaintyNoteFor(normalized, r) } : {}),
+        matchedPair: isMatchedPair(r),
         resource: r,
         haystack: haystackFor(label, r),
       });
@@ -317,6 +395,11 @@ export function buildEstateView(stages: readonly StageResult[]): EstateView {
       stack: normalized,
       counts: normalized.counts,
       potentialCounts,
+      shortCircuitScopes: normalized.shortCircuitScopes,
+      matchedPairs: normalized.rows.filter(isPairedDetach).length,
+      unmatchedDetaches: normalized.rows.filter(
+        (r) => r.shortCircuit?.side === 'removed' && !r.shortCircuit.scope.matched,
+      ).length,
       highestSeverity: normalized.highestSeverity,
       warnings: normalized.warnings,
       notes: stage.notes,
